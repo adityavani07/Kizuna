@@ -38,7 +38,7 @@ A hyperlocal social platform connecting people within their city through real-ti
 
 ```bash
 # Clone the repo
-git clone https://github.com/YOUR_USERNAME/Kizuna.git
+git clone https://github.com/adityavani07/Kizuna.git
 cd Kizuna
 
 # Install frontend dependencies
