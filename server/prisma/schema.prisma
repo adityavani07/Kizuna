@@ -1,0 +1,329 @@
+// Prisma schema for KIZUNA (SQLite)
+// Run: npx prisma migrate dev --name init
+// Run: npx prisma generate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── USERS ──────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(uuid())
+  email           String?   @unique
+  phone           String?   @unique
+  username        String    @unique
+  displayName     String
+  passwordHash    String
+  avatar          String?
+  banner          String?
+  bio             String?
+  mood            String?
+  customStatus    String?
+  pronouns        String?
+  city            String
+  area            String?
+  state           String
+  latitude        Float?
+  longitude       Float?
+  isVerified      Boolean   @default(false)
+  verificationToken String?
+  trustScore      Int       @default(50)
+  trustLevel      String    @default("bronze") // bronze, silver, gold, elite
+  gender          String?
+  interests       String    @default("[]") // JSON array stored as string
+  socialLinks     String    @default("{}") // JSON object stored as string
+  themeColor      Int       @default(0)
+  bannerIndex     Int       @default(0)
+  isOnline        Boolean   @default(false)
+  lastActive      DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  posts           Post[]
+  events          Event[]           @relation("Organizer")
+  eventRsvps      EventRsvp[]
+  sentMessages    Message[]         @relation("Sender")
+  chatMembers     ChatMember[]
+  communityMembers CommunityMember[]
+  ownedCommunities Community[]      @relation("Owner")
+  meetupParticipants MeetupParticipant[]
+  reportsFiled    Report[]          @relation("Reporter")
+  reportsReceived Report[]          @relation("Reported")
+  trustLogs       TrustLog[]
+  notifications   Notification[]
+  postLikes       PostLike[]
+  postComments    PostComment[]
+  commentLikes    CommentLike[]
+
+  @@index([city])
+  @@index([state])
+}
+
+// ─── POSTS ──────────────────────────────────────────────────
+
+model Post {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String    // sports, gaming, anime, food, music, study, event, bikes, emergency, freelance, networking
+  content     String
+  mediaUrls   String    @default("[]") // JSON array stored as string
+  visibility  String    @default("city") // area, city, state, national
+  city        String
+  area        String?
+  state       String
+  latitude    Float?
+  longitude   Float?
+  eventTime   DateTime?
+  tags        String    @default("[]") // JSON array stored as string
+  isPinned    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  likes       PostLike[]
+  comments    PostComment[]
+
+  @@index([city, createdAt])
+  @@index([city, type])
+  @@index([state, createdAt])
+}
+
+model PostLike {
+  id      String @id @default(uuid())
+  postId  String
+  userId  String
+  post    Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+}
+
+model PostComment {
+  id        String   @id @default(uuid())
+  postId    String
+  userId    String
+  content   String
+  parentId  String?
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    PostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   PostComment[] @relation("CommentReplies")
+  likes     CommentLike[]
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+}
+
+model CommentLike {
+  id        String @id @default(uuid())
+  commentId String
+  userId    String
+  type      String @default("like") // like, love, laugh, fire
+  comment   PostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([commentId, userId])
+}
+
+// ─── EVENTS ─────────────────────────────────────────────────
+
+model Event {
+  id               String    @id @default(uuid())
+  organizerId      String
+  organizer        User      @relation("Organizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  category         String
+  city             String
+  area             String?
+  state            String
+  venue            String?
+  latitude         Float?
+  longitude        Float?
+  startTime        DateTime
+  endTime          DateTime?
+  maxParticipants  Int?
+  status           String    @default("upcoming") // upcoming, active, completed, cancelled
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  rsvps            EventRsvp[]
+  meetups          Meetup[]
+  chatRoom         ChatRoom?
+
+  @@index([city, startTime])
+  @@index([city, category])
+}
+
+model EventRsvp {
+  id       String @id @default(uuid())
+  eventId  String
+  userId   String
+  status   String @default("going") // going, maybe, not_going
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+}
+
+// ─── COMMUNITIES ────────────────────────────────────────────
+
+model Community {
+  id          String    @id @default(uuid())
+  ownerId     String
+  owner       User      @relation("Owner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  category    String
+  city        String?
+  state       String?
+  avatar      String?
+  banner      String?
+  color       String    @default("#7c3aed")
+  isVerified  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members     CommunityMember[]
+  chatRoom    ChatRoom?
+
+  @@index([city])
+}
+
+model CommunityMember {
+  id           String    @id @default(uuid())
+  communityId  String
+  userId       String
+  role         String    @default("member") // owner, admin, moderator, member
+  community    Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt     DateTime  @default(now())
+
+  @@unique([communityId, userId])
+}
+
+// ─── CHAT ───────────────────────────────────────────────────
+
+model ChatRoom {
+  id           String    @id @default(uuid())
+  type         String    // dm, group, event, community
+  name         String?
+  eventId      String?   @unique
+  communityId  String?   @unique
+  event        Event?    @relation(fields: [eventId], references: [id])
+  community    Community? @relation(fields: [communityId], references: [id])
+  createdAt    DateTime  @default(now())
+
+  messages     Message[]
+  members      ChatMember[]
+}
+
+model ChatMember {
+  id        String   @id @default(uuid())
+  roomId    String
+  userId    String
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+  lastRead  DateTime @default(now())
+
+  @@unique([roomId, userId])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  roomId    String
+  senderId  String
+  content   String
+  type      String   @default("text") // text, image, video, sticker, system
+  mediaUrl  String?
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender    User     @relation("Sender", fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([roomId, createdAt])
+}
+
+// ─── MEETUPS & SAFETY ───────────────────────────────────────
+
+model Meetup {
+  id            String    @id @default(uuid())
+  eventId       String?
+  event         Event?    @relation(fields: [eventId], references: [id])
+  status        String    @default("scheduled") // scheduled, confirmed, completed, reported
+  latitude      Float?
+  longitude     Float?
+  scheduledTime DateTime
+  confirmedTime DateTime?
+  safetyLog     String    @default("{}") // JSON stored as string
+  createdAt     DateTime  @default(now())
+
+  participants  MeetupParticipant[]
+}
+
+model MeetupParticipant {
+  id        String  @id @default(uuid())
+  meetupId  String
+  userId    String
+  confirmed Boolean @default(false)
+  meetup    Meetup  @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetupId, userId])
+}
+
+// ─── REPORTS ────────────────────────────────────────────────
+
+model Report {
+  id              String   @id @default(uuid())
+  reporterId      String
+  reportedUserId  String
+  reporter        User     @relation("Reporter", fields: [reporterId], references: [id])
+  reportedUser    User     @relation("Reported", fields: [reportedUserId], references: [id])
+  reason          String
+  description     String?
+  relatedPostId   String?
+  relatedEventId  String?
+  status          String   @default("pending") // pending, reviewed, resolved, dismissed
+  adminNotes      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ─── TRUST SCORE ────────────────────────────────────────────
+
+model TrustLog {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scoreChange Int
+  reason      String
+  createdAt   DateTime @default(now())
+}
+
+// ─── NOTIFICATIONS ──────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // event, social, community, safety, system
+  title     String
+  body      String
+  data      String?  // JSON stored as string
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read, createdAt])
+}

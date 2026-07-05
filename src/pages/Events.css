@@ -1,0 +1,26 @@
+.events-page { padding-bottom: 40px; }
+.events-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 0; flex-wrap: wrap; gap: 12px; }
+.page-title { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.page-subtitle { color: var(--text-muted); font-size: 0.9rem; margin-top: 4px; }
+
+.events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+
+.event-card { overflow: hidden; transition: all 0.3s; }
+.event-card:hover { transform: translateY(-4px); }
+.event-card-header { padding: 24px; display: flex; align-items: center; justify-content: space-between; }
+.event-cat-icon { font-size: 2rem; }
+.event-card-body { padding: 0 20px 20px; }
+.event-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+.event-desc { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.5; }
+.event-details { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.event-detail { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-muted); }
+.event-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.progress-bar { flex: 1; height: 6px; background: var(--glass); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--gradient-primary); border-radius: 3px; transition: width 0.6s ease; }
+.progress-text { font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; }
+.event-organizer { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 16px; }
+.event-rsvp { width: 100%; }
+
+@media (max-width: 768px) {
+  .events-grid { grid-template-columns: 1fr; }
+}
