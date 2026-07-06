@@ -233,6 +233,9 @@ img { max-width: 100%; display: block; }
 
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
   .main-content {
     margin-left: 0;
     margin-bottom: 64px;

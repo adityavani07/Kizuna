@@ -413,6 +413,7 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           <video ref={remoteVideoRef} autoPlay playsInline className="call-remote-video" />
         ) : (
           <div className="call-remote-audio-only">
+            <audio ref={remoteVideoRef} autoPlay playsInline style={{ display: 'none' }} />
             <img src={avatarUrl} alt="" className="call-audio-avatar" />
             <div className="call-audio-name">{callData.targetName}</div>
             <div className="call-audio-status">
