@@ -25,8 +25,12 @@ const httpServer = createServer(app);
 const prisma = new PrismaClient();
 
 // Socket.IO
+const allowedOrigins = process.env.FRONTEND_URL
+  ? process.env.FRONTEND_URL.split(',')
+  : ['http://localhost:5173'];
+
 const io = new Server(httpServer, {
-  cors: { origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true },
+  cors: { origin: allowedOrigins, credentials: true },
 });
 
 // Middleware
@@ -43,7 +47,7 @@ app.use(helmet({
     },
   },
 }));
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -72,6 +76,17 @@ app.use('/api/admin', adminRoutes);
 // Socket.IO setup
 setupSocket(io, prisma);
 
+// ─── PRODUCTION: Serve React build ────────────────────────
+if (process.env.NODE_ENV === 'production') {
+  const clientBuildPath = path.join(__dirname, '../public');
+  app.use(express.static(clientBuildPath));
+
+  // Client-side routing: serve index.html for all non-API routes
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(clientBuildPath, 'index.html'));
+  });
+}
+
 // Error handler
 app.use((err, req, res, next) => {
   console.error('Error:', err.message);
@@ -82,10 +97,21 @@ app.use((err, req, res, next) => {
 
 // Start server
 const PORT = process.env.PORT || 3001;
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, async () => {
   console.log(`\n🔥 KIZUNA API running on http://localhost:${PORT}`);
   console.log(`📡 Socket.IO ready`);
   console.log(`🗄️  Database connected\n`);
+
+  // Auto-seed if database is empty (for fresh deploys)
+  try {
+    const userCount = await prisma.user.count();
+    if (userCount === 0) {
+      console.log('📦 Empty database detected — running seed...');
+      require('./seed');
+    }
+  } catch (e) {
+    console.log('⚠️  Seed check skipped:', e.message);
+  }
 });
 
 // Graceful shutdown

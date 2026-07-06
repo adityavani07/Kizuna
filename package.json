@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "render-build": "npm install && npm run build && cd server && npm install && npx prisma generate && npx prisma db push && mkdir -p public && cp -r ../dist/* public/",
+    "render-start": "cd server && node src/index.js"
   },
   "devDependencies": {
     "typescript": "~6.0.2",
