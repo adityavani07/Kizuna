@@ -7,15 +7,28 @@ const ICE_SERVERS = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
+    // Free TURN servers for NAT traversal in production
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ],
+  iceCandidatePoolSize: 10,
 };
 
 export default function CallOverlay({ callData, onClose, currentUser }) {
-  /* callData shape:
-   * { targetUserId, targetName, targetAvatar, callType ('audio'|'video'), direction ('outgoing'|'incoming'), callerId? }
-   */
-  const [callState, setCallState] = useState('ringing'); // 'ringing' | 'connecting' | 'connected'
+  const [callState, setCallState] = useState('ringing');
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [showDevices, setShowDevices] = useState(false);
@@ -27,22 +40,34 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
 
   const pcRef = useRef(null);
   const localStreamRef = useRef(null);
-  const remoteStreamRef = useRef(null);
+  const remoteStreamRef = useRef(new MediaStream());
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
   const timerRef = useRef(null);
   const iceCandidateQueue = useRef([]);
-  const pendingOfferRef = useRef(null);    // Stores SDP offer that arrived before PC was created
-  const pendingCallerIdRef = useRef(null); // Stores callerId from the offer
-  const closedRef = useRef(false);         // Prevent double-close
+  const pendingOfferRef = useRef(null);
+  const pendingCallerIdRef = useRef(null);
+  const closedRef = useRef(false);
   const targetUserId = callData.direction === 'outgoing' ? callData.targetUserId : callData.callerId;
 
-  // Format call duration as mm:ss
   const formatTime = (s) => {
     const m = Math.floor(s / 60);
     const sec = s % 60;
     return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
   };
+
+  // ─── ATTACH REMOTE STREAM TO ELEMENTS ───────────────────
+  const attachRemoteStream = useCallback(() => {
+    const stream = remoteStreamRef.current;
+    if (!stream) return;
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = stream;
+    }
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = stream;
+    }
+  }, []);
 
   // ─── CLEANUP ─────────────────────────────────────────────
   const cleanup = useCallback(() => {
@@ -55,7 +80,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
       pcRef.current.close();
       pcRef.current = null;
     }
-    remoteStreamRef.current = null;
     iceCandidateQueue.current = [];
     pendingOfferRef.current = null;
     pendingCallerIdRef.current = null;
@@ -86,17 +110,27 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
     const constraints = {
       audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : true,
       video: callType === 'video'
-        ? (videoDeviceId ? { deviceId: { exact: videoDeviceId }, width: 1280, height: 720 } : { width: 1280, height: 720 })
+        ? (videoDeviceId ? { deviceId: { exact: videoDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } : { width: { ideal: 1280 }, height: { ideal: 720 } })
         : false,
     };
     try {
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       localStreamRef.current = stream;
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      await loadDevices(); // Re-enumerate after permission grant to get labels
+      await loadDevices();
       return stream;
     } catch (err) {
       console.error('Failed to get media:', err);
+      // Try audio-only fallback for video calls
+      if (callType === 'video') {
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          localStreamRef.current = audioOnly;
+          return audioOnly;
+        } catch (e2) {
+          console.error('Audio fallback also failed:', e2);
+        }
+      }
       return null;
     }
   }, [callType, loadDevices]);
@@ -107,17 +141,21 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
 
     pc.onicecandidate = (event) => {
       if (event.candidate) {
-        console.log('📡 Sending ICE candidate');
         socket.sendIceCandidate(targetUserId, event.candidate);
       }
     };
 
     pc.ontrack = (event) => {
-      console.log('🎥 Received remote track:', event.track.kind);
-      remoteStreamRef.current = event.streams[0];
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = event.streams[0];
+      console.log('🎥 Received remote track:', event.track.kind, event.track.readyState);
+      const stream = remoteStreamRef.current;
+      // Add track to our persistent remote stream
+      const existingTrack = stream.getTracks().find(t => t.kind === event.track.kind);
+      if (existingTrack) {
+        stream.removeTrack(existingTrack);
       }
+      stream.addTrack(event.track);
+      // Attach to DOM elements
+      attachRemoteStream();
     };
 
     pc.oniceconnectionstatechange = () => {
@@ -128,11 +166,10 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           timerRef.current = setInterval(() => setCallDuration(d => d + 1), 1000);
         }
       } else if (pc.iceConnectionState === 'failed') {
-        console.error('❌ ICE connection failed');
+        console.error('❌ ICE connection failed — no route between peers');
         socket.endCall(targetUserId);
         safeClose();
       } else if (pc.iceConnectionState === 'disconnected') {
-        // Give it a few seconds to recover before closing
         setTimeout(() => {
           if (pcRef.current && pcRef.current.iceConnectionState === 'disconnected') {
             socket.endCall(targetUserId);
@@ -142,19 +179,14 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
       }
     };
 
-    pc.onconnectionstatechange = () => {
-      console.log('🔗 Connection state:', pc.connectionState);
-    };
-
     pcRef.current = pc;
     return pc;
-  }, [targetUserId, safeClose]);
+  }, [targetUserId, safeClose, attachRemoteStream]);
 
   // ─── PROCESS QUEUED ICE CANDIDATES ───────────────────────
   const processIceCandidateQueue = useCallback(() => {
     const pc = pcRef.current;
     if (!pc || !pc.remoteDescription) return;
-    console.log(`📡 Processing ${iceCandidateQueue.current.length} queued ICE candidates`);
     while (iceCandidateQueue.current.length > 0) {
       const candidate = iceCandidateQueue.current.shift();
       pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(err => {
@@ -173,7 +205,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       const callerId = pendingCallerIdRef.current || targetUserId;
-      console.log('📤 Sending SDP answer');
       socket.sendCallAnswer(callerId, answer);
       pendingOfferRef.current = null;
       pendingCallerIdRef.current = null;
@@ -189,23 +220,23 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
     const stream = await getLocalStream(selectedMic, selectedCam);
     if (!stream) { safeClose(); return; }
 
-    // Notify callee
+    // Notify callee FIRST so the UI shows before SDP arrives
     socket.initiateCall(targetUserId, callType, {
       displayName: currentUser.displayName,
       avatar: currentUser.avatar,
       username: currentUser.username,
     });
 
+    // Small delay so the callee's incoming-call UI can mount
+    await new Promise(r => setTimeout(r, 500));
+
     const pc = createPeerConnection();
     stream.getTracks().forEach(track => {
-      console.log('📡 Adding local track:', track.kind);
       pc.addTrack(track, stream);
     });
 
-    // Create and send offer
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    console.log('📤 Sending SDP offer');
     socket.sendCallOffer(targetUserId, offer);
 
     setCallState('ringing');
@@ -220,16 +251,12 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
 
     const pc = createPeerConnection();
     stream.getTracks().forEach(track => {
-      console.log('📡 Adding local track:', track.kind);
       pc.addTrack(track, stream);
     });
 
-    // Process the offer that was stored before PC existed
     if (pendingOfferRef.current) {
       await processPendingOffer(pc);
     }
-    // If offer hasn't arrived yet, the socket listener will handle it
-    // (pcRef.current now exists, so the listener won't skip it)
   }, [getLocalStream, selectedMic, selectedCam, createPeerConnection, safeClose, processPendingOffer]);
 
   // ─── REJECT / END ───────────────────────────────────────
@@ -277,7 +304,7 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
     setSelectedCam(deviceId);
     if (!localStreamRef.current || !pcRef.current) return;
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId }, width: 1280, height: 720 } });
+      const newStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } });
       const newVideoTrack = newStream.getVideoTracks()[0];
       const sender = pcRef.current.getSenders().find(s => s.track?.kind === 'video');
       if (sender) await sender.replaceTrack(newVideoTrack);
@@ -290,24 +317,19 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
 
   // ─── SOCKET LISTENERS ──────────────────────────────────
   useEffect(() => {
-    // Handle SDP offer (for incoming calls)
     const unsubOffer = socket.onCallOffer(async ({ callerId, sdpOffer }) => {
       console.log('📥 Received SDP offer from', callerId);
       const pc = pcRef.current;
       if (!pc) {
-        // PC doesn't exist yet (user hasn't clicked Accept) — store the offer
-        console.log('⏳ PC not ready, storing pending offer');
         pendingOfferRef.current = sdpOffer;
         pendingCallerIdRef.current = callerId;
         return;
       }
-      // PC exists — process the offer immediately
       try {
         await pc.setRemoteDescription(new RTCSessionDescription(sdpOffer));
         processIceCandidateQueue();
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        console.log('📤 Sending SDP answer');
         socket.sendCallAnswer(callerId, answer);
         setCallState('connecting');
       } catch (err) {
@@ -315,7 +337,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
       }
     });
 
-    // Handle SDP answer (for outgoing calls)
     const unsubAnswer = socket.onCallAnswer(async ({ sdpAnswer }) => {
       console.log('📥 Received SDP answer');
       const pc = pcRef.current;
@@ -329,7 +350,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
       }
     });
 
-    // Handle ICE candidates
     const unsubIce = socket.onIceCandidate(({ candidate }) => {
       const pc = pcRef.current;
       if (pc && pc.remoteDescription) {
@@ -337,20 +357,15 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           console.error('Failed to add ICE candidate:', err);
         });
       } else {
-        // Queue ICE candidate — will be processed after remote description is set
         iceCandidateQueue.current.push(candidate);
       }
     });
 
-    // Handle rejection
     const unsubReject = socket.onCallRejected(() => {
-      console.log('📞 Call rejected');
       safeClose();
     });
 
-    // Handle call ended by other party
     const unsubEnd = socket.onCallEnded(() => {
-      console.log('📞 Call ended by other party');
       safeClose();
     });
 
@@ -365,15 +380,21 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
     return () => cleanup();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Enumerate devices on mount
   useEffect(() => { loadDevices(); }, [loadDevices]);
+
+  // Re-attach remote stream whenever video/audio refs change (state transitions)
+  useEffect(() => {
+    attachRemoteStream();
+  });
 
   const avatarUrl = callData.targetAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${callData.targetName || 'x'}`;
 
-  // ─── RINGING UI (outgoing calling / incoming ring) ──────
+  // ─── RINGING UI ─────────────────────────────────────────
   if (callState === 'ringing') {
     return (
       <div className="call-overlay">
+        {/* Always-mounted hidden audio to catch early remote tracks */}
+        <audio ref={remoteAudioRef} autoPlay playsInline style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }} />
         <div className="call-ringing">
           <div className="call-ringing-avatar-wrap">
             <div className="call-ring-pulse" />
@@ -407,13 +428,14 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
   // ─── CONNECTED / CONNECTING UI ──────────────────────────
   return (
     <div className="call-overlay">
+      {/* Always-mounted hidden audio for reliable playback */}
+      <audio ref={remoteAudioRef} autoPlay playsInline style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }} />
+
       <div className="call-connected">
-        {/* Remote video/audio */}
         {callType === 'video' ? (
           <video ref={remoteVideoRef} autoPlay playsInline className="call-remote-video" />
         ) : (
           <div className="call-remote-audio-only">
-            <audio ref={remoteVideoRef} autoPlay playsInline style={{ display: 'none' }} />
             <img src={avatarUrl} alt="" className="call-audio-avatar" />
             <div className="call-audio-name">{callData.targetName}</div>
             <div className="call-audio-status">
@@ -427,7 +449,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           </div>
         )}
 
-        {/* Info bar */}
         <div className="call-info-bar">
           <div className="call-info-user">
             <img src={avatarUrl} alt="" className="call-info-avatar" />
@@ -441,7 +462,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           )}
         </div>
 
-        {/* Local video PiP */}
         {callType === 'video' && (
           <div className="call-local-video">
             {!isCameraOff ? (
@@ -452,16 +472,11 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           </div>
         )}
 
-        {/* Device selector */}
         {showDevices && (
           <div className="call-device-selector">
             <div className="call-device-group">
               <div className="call-device-label">Microphone</div>
-              <select
-                className="call-device-select"
-                value={selectedMic}
-                onChange={(e) => switchMic(e.target.value)}
-              >
+              <select className="call-device-select" value={selectedMic} onChange={(e) => switchMic(e.target.value)}>
                 {devices.audioInput.map(d => (
                   <option key={d.deviceId} value={d.deviceId}>{d.label || `Mic ${d.deviceId.slice(0, 8)}`}</option>
                 ))}
@@ -470,11 +485,7 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
             {callType === 'video' && (
               <div className="call-device-group">
                 <div className="call-device-label">Camera</div>
-                <select
-                  className="call-device-select"
-                  value={selectedCam}
-                  onChange={(e) => switchCamera(e.target.value)}
-                >
+                <select className="call-device-select" value={selectedCam} onChange={(e) => switchCamera(e.target.value)}>
                   {devices.videoInput.map(d => (
                     <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${d.deviceId.slice(0, 8)}`}</option>
                   ))}
@@ -484,7 +495,6 @@ export default function CallOverlay({ callData, onClose, currentUser }) {
           </div>
         )}
 
-        {/* Controls bar */}
         <div className="call-controls">
           <button className={`call-ctrl-btn ${isMuted ? 'active' : ''}`} onClick={toggleMute} title={isMuted ? 'Unmute' : 'Mute'}>
             {isMuted ? <MicOff size={22} /> : <Mic size={22} />}

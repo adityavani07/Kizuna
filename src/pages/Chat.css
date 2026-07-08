@@ -65,8 +65,15 @@
 .chat-empty h3 { margin: 12px 0 4px; color: var(--text-secondary); }
 
 @media (max-width: 768px) {
+  .chat-page {
+    height: calc(100vh - 56px);
+    margin: -12px;
+    flex-direction: column;
+  }
   .chat-list { width: 100%; }
+  .chat-view { width: 100%; }
   .hidden-mobile { display: none !important; }
   .back-btn { display: flex; }
-  .chat-page { height: calc(100vh - 112px); }
+  .msg-bubble { max-width: 85%; }
+  .chat-input-bar { padding: 8px 12px; }
 }

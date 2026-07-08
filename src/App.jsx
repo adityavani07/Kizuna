@@ -46,7 +46,8 @@ function AppLayout() {
 
     // Global incoming call listener
     const unsubCall = socket.onIncomingCall(({ callerId, callType, callerInfo }) => {
-      // Don't show if already in a call (handled by Chat.jsx)
+      // Don't show if already in a call
+      if (incomingCall) return;
       setIncomingCall({
         callerId,
         targetUserId: callerId,

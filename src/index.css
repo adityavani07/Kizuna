@@ -41,7 +41,12 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { font-size: 16px; scroll-behavior: smooth; }
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
 
 body {
   font-family: var(--font-primary);
@@ -50,6 +55,7 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
 }
 
 body::before {
@@ -213,14 +219,13 @@ img { max-width: 100%; display: block; }
   min-height: 100vh;
 }
 
-
-
 .main-content {
   flex: 1;
   margin-left: var(--sidebar-width);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  width: calc(100% - var(--sidebar-width));
 }
 
 .page-container {
@@ -238,7 +243,11 @@ img { max-width: 100%; display: block; }
   }
   .main-content {
     margin-left: 0;
-    margin-bottom: 64px;
+    padding-bottom: 64px;
+    width: 100%;
+    min-height: calc(100vh - 56px);
   }
-  .page-container { padding: 16px; }
+  .page-container {
+    padding: 12px;
+  }
 }
