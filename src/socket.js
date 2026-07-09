@@ -61,6 +61,8 @@ class SocketClient {
   emit(event, data) {
     if (this.socket?.connected) {
       this.socket.emit(event, data);
+    } else {
+      console.warn(`⚠️ Socket not connected — dropped event: ${event}`, data);
     }
   }
 

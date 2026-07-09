@@ -21,7 +21,7 @@ export default function Chat() {
   const { chatRooms, chatLoading, fetchChatRooms, messages, messagesLoading, fetchMessages, sendMessage, user, activeRoom, setActiveRoom } = useAppStore();
   const [msgInput, setMsgInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [callData, setCallData] = useState(null); // Active call data
+  const [callData, setCallData] = useState(null);
   const messagesEnd = useRef(null);
   const navigate = useNavigate();
 
@@ -37,7 +37,6 @@ export default function Chat() {
     }
   }, [activeRoom]);
 
-  // Auto-scroll on new messages
   useEffect(() => {
     messagesEnd.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -48,9 +47,16 @@ export default function Chat() {
     setMsgInput('');
   };
 
+  // Derive the current room object BEFORE using it in handlers
+  const room = activeRoom ? chatRooms.find(r => r.id === activeRoom) : null;
+
   // ─── CALLING ─────────────────────────────────────────────
   const startCall = (callType) => {
-    if (!room || room.type !== 'dm' || !room.partnerId) return;
+    if (!room || room.type !== 'dm' || !room.partnerId) {
+      console.error('❌ Cannot start call: no room or not a DM', { room: !!room, type: room?.type, partnerId: room?.partnerId });
+      return;
+    }
+    console.log(`📞 Starting ${callType} call to`, room.partnerId, room.name);
     setCallData({
       targetUserId: room.partnerId,
       targetName: room.name,
@@ -62,21 +68,18 @@ export default function Chat() {
 
   const handleCloseCall = () => { setCallData(null); };
 
-  // Navigate to partner's profile
   const goToPartnerProfile = () => {
     if (room?.type === 'dm' && room?.partnerId) {
       navigate(`/profile/${room.partnerId}`);
     }
   };
 
-  const room = activeRoom ? chatRooms.find(r => r.id === activeRoom) : null;
   const filteredRooms = searchQuery
     ? chatRooms.filter(r => (r.name || '').toLowerCase().includes(searchQuery.toLowerCase()))
     : chatRooms;
 
   return (
     <div className="chat-page">
-      {/* Call Overlay */}
       {callData && (
         <CallOverlay callData={callData} onClose={handleCloseCall} currentUser={user} />
       )}
