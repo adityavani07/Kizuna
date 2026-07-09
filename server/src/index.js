@@ -30,7 +30,12 @@ const allowedOrigins = process.env.FRONTEND_URL
   : ['http://localhost:5173'];
 
 const io = new Server(httpServer, {
-  cors: { origin: allowedOrigins, credentials: true },
+  cors: {
+    origin: process.env.NODE_ENV === 'production' ? true : allowedOrigins,
+    credentials: true,
+  },
+  // Prefer polling first on production (more reliable through proxies), then upgrade
+  transports: ['polling', 'websocket'],
 });
 
 // Middleware

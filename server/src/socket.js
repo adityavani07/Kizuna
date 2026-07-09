@@ -126,14 +126,26 @@ module.exports = function setupSocket(io, prisma) {
     // ─── CALL SIGNALING ──────────────────────────────────────────
 
     // Initiate a call — notify the callee
-    socket.on('call-initiate', (data) => {
+    socket.on('call-initiate', async (data) => {
       const { targetUserId, callType, callerInfo } = data;
+      
+      // Check if target user has any connected sockets
+      const targetRoom = io.sockets.adapter.rooms.get(`user:${targetUserId}`);
+      const targetOnline = targetRoom && targetRoom.size > 0;
+      
+      console.log(`📞 ${userId} calling ${targetUserId} (${callType}) — target ${targetOnline ? 'ONLINE' : 'OFFLINE'} (${targetRoom?.size || 0} sockets)`);
+      
+      if (!targetOnline) {
+        // Notify caller that target is offline
+        socket.emit('call-rejected', { rejectedBy: targetUserId, reason: 'offline' });
+        return;
+      }
+      
       io.to(`user:${targetUserId}`).emit('incoming-call', {
         callerId: userId,
-        callType, // 'audio' or 'video'
-        callerInfo, // { displayName, avatar, username }
+        callType,
+        callerInfo,
       });
-      console.log(`📞 ${userId} calling ${targetUserId} (${callType})`);
     });
 
     // Relay SDP offer from caller to callee
