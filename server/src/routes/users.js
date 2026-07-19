@@ -191,6 +191,16 @@ router.post('/:id/friend', authenticate, async (req, res, next) => {
           data: { status: 'accepted', actionUserId: req.userId },
         });
 
+        // Remove the pending friend request notification
+        const notifs = await prisma.notification.findMany({
+          where: { userId: req.userId, type: 'friend_request' }
+        });
+        for (const n of notifs) {
+          if (n.data && JSON.parse(n.data).userId === targetId) {
+            await prisma.notification.delete({ where: { id: n.id } });
+          }
+        }
+
         // Send accepted notification
         const currentUser = await prisma.user.findUnique({ where: { id: req.userId } });
         await prisma.notification.create({
@@ -252,6 +262,21 @@ router.delete('/:id/friend', authenticate, async (req, res, next) => {
 
     if (existing) {
       await prisma.friendship.delete({ where: { id: existing.id } });
+
+      // Remove any pending friend request notifications between these two users
+      const notifs1 = await prisma.notification.findMany({ where: { userId: req.userId, type: 'friend_request' } });
+      for (const n of notifs1) {
+        if (n.data && JSON.parse(n.data).userId === targetId) {
+          await prisma.notification.delete({ where: { id: n.id } });
+        }
+      }
+      
+      const notifs2 = await prisma.notification.findMany({ where: { userId: targetId, type: 'friend_request' } });
+      for (const n of notifs2) {
+        if (n.data && JSON.parse(n.data).userId === req.userId) {
+          await prisma.notification.delete({ where: { id: n.id } });
+        }
+      }
     }
     res.json({ status: 'none' });
   } catch (err) { next(err); }

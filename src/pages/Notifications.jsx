@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Bell, Check, CheckCheck, Calendar, Users, MessageCircle, Shield, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store';
 import api from '../api';
 import './Notifications.css';
@@ -17,6 +18,7 @@ function timeAgo(date) {
 }
 
 export default function Notifications() {
+  const navigate = useNavigate();
   const { notifications, unreadCount, notifLoading, fetchNotifications, markNotificationRead, markAllRead } = useAppStore();
 
   useEffect(() => {
@@ -50,8 +52,17 @@ export default function Notifications() {
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.05 }}
-              onClick={() => !n.read && markNotificationRead(n.id)}
+              onClick={() => {
+                if (!n.read) markNotificationRead(n.id);
+                if (n.data) {
+                  try {
+                    const parsed = JSON.parse(n.data);
+                    if (parsed.userId) navigate(`/profile/${parsed.userId}`);
+                  } catch (e) {}
+                }
+              }}
               id={`notif-${n.id}`}
+              style={{ cursor: n.data ? 'pointer' : 'default' }}
             >
               <div className="notif-icon" style={{ background: `${typeColors[n.type] || '#7c3aed'}20`, color: typeColors[n.type] || '#7c3aed' }}>
                 {typeIcons[n.type] || <Bell size={18} />}
