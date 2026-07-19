@@ -45,7 +45,10 @@
 }
 .chat-msg.received .msg-bubble { background: var(--bg-tertiary); border-bottom-left-radius: 4px; }
 .chat-msg.sent .msg-bubble { background: var(--accent-purple); border-bottom-right-radius: 4px; }
-.msg-time { display: block; font-size: 0.65rem; color: rgba(255,255,255,0.5); margin-top: 4px; text-align: right; }
+.msg-meta-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.msg-time { display: block; font-size: 0.65rem; color: rgba(255,255,255,0.6); }
+.msg-read-status { font-size: 0.65rem; color: rgba(255,255,255,0.6); letter-spacing: -1px; }
+.msg-read-status.read { color: var(--neon-cyan); }
 .chat-msg.received .msg-time { color: var(--text-muted); }
 .msg-sender { display: block; font-size: 0.7rem; font-weight: 600; color: var(--neon-cyan); margin-bottom: 2px; }
 .chat-msg-avatar {

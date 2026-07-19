@@ -238,10 +238,62 @@ export const useAppStore = create((set, get) => ({
     socket.sendMessage(roomId, content);
   },
 
-  addMessage: (message) => {
+  updateRoomLastRead: (roomId, lastReadTime) => {
+    set(s => ({
+      chatRooms: s.chatRooms.map(r => r.id === roomId ? { ...r, partnerLastRead: lastReadTime } : r)
+    }));
+  },
+
+  addMessage: (message, isActiveRoom = true) => {
     set(s => {
-      if (s.messages.find(m => m.id === message.id)) return s;
-      return { messages: [...s.messages, message] };
+      let newMessages = s.messages;
+      // Only append to messages list if we're actively looking at this room
+      if (isActiveRoom && !s.messages.find(m => m.id === message.id)) {
+        newMessages = [...s.messages, message];
+      }
+
+      let newNotifications = s.notifications;
+      let newUnreadCount = s.unreadCount;
+
+      // Update chatRooms list (bump to top, update lastMessage)
+      let newRooms = s.chatRooms.map(r => {
+        if (r.id === message.roomId) {
+          const isUnread = !isActiveRoom && message.senderId !== s.user?.id;
+          
+          // Generate an in-app notification if it's unread
+          if (isUnread) {
+            newUnreadCount++;
+            newNotifications = [
+              {
+                id: `local-${Date.now()}`,
+                type: 'social',
+                title: `New message from ${message.sender?.displayName || 'someone'}`,
+                body: message.content,
+                createdAt: new Date().toISOString(),
+                read: false,
+                data: JSON.stringify({ roomId: r.id })
+              },
+              ...newNotifications
+            ];
+          }
+
+          return { 
+            ...r, 
+            lastMessage: { content: message.content, senderId: message.senderId, createdAt: message.createdAt },
+            unreadCount: isUnread ? (r.unreadCount || 0) + 1 : r.unreadCount
+          };
+        }
+        return r;
+      });
+
+      // Sort rooms by last message time
+      newRooms.sort((a, b) => {
+        const timeA = a.lastMessage?.createdAt || new Date(0);
+        const timeB = b.lastMessage?.createdAt || new Date(0);
+        return new Date(timeB) - new Date(timeA);
+      });
+
+      return { messages: newMessages, chatRooms: newRooms, notifications: newNotifications, unreadCount: newUnreadCount };
     });
   },
 

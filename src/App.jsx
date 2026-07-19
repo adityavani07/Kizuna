@@ -30,7 +30,13 @@ function AppLayout() {
     if (!isAuthenticated || !user) return;
 
     const unsubMsg = socket.onNewMessage((msg) => {
-      useAppStore.getState().addMessage(msg);
+      const state = useAppStore.getState();
+      const isActiveRoom = state.activeRoom === msg.roomId;
+      state.addMessage(msg, isActiveRoom);
+    });
+    const unsubRead = socket.onMessagesRead(({ userId, roomId }) => {
+      // Just record the time they read it.
+      useAppStore.getState().updateRoomLastRead(roomId, new Date().toISOString());
     });
     const unsubNotif = socket.onNotification(() => {
       useAppStore.getState().fetchNotifications();
@@ -58,7 +64,7 @@ function AppLayout() {
       });
     });
 
-    return () => { unsubMsg(); unsubNotif(); unsubPost(); unsubCall(); };
+    return () => { unsubMsg(); unsubRead(); unsubNotif(); unsubPost(); unsubCall(); };
   }, [isAuthenticated, user]);
 
   const handleCloseIncomingCall = () => { setIncomingCall(null); };

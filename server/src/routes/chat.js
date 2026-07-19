@@ -35,6 +35,8 @@ router.get('/rooms', authenticate, async (req, res, next) => {
         where: { roomId: m.room.id, createdAt: { gt: m.lastRead }, NOT: { senderId: req.userId } },
       });
 
+      const partnerLastRead = m.room.type === 'dm' ? otherMembers[0]?.lastRead : null;
+
       return {
         id: m.room.id,
         type: m.room.type,
@@ -43,6 +45,7 @@ router.get('/rooms', authenticate, async (req, res, next) => {
         partnerId: m.room.type === 'dm' ? dmPartner?.id : null,
         partnerUsername: m.room.type === 'dm' ? dmPartner?.username : null,
         isOnline: m.room.type === 'dm' ? dmPartner?.isOnline : undefined,
+        partnerLastRead: partnerLastRead,
         lastMessage: lastMessage ? { content: lastMessage.content, senderId: lastMessage.senderId, createdAt: lastMessage.createdAt } : null,
         unreadCount,
         memberCount: m.room.members.length,

@@ -161,7 +161,14 @@ export default function Chat() {
                         <span className="msg-sender" onClick={() => navigate(`/profile/${m.senderId}`)} style={{ cursor: 'pointer' }}>{m.sender.displayName}</span>
                       )}
                       <p>{m.content}</p>
-                      <span className="msg-time">{timeAgo(m.createdAt)}</span>
+                      <span className="msg-meta-row">
+                        <span className="msg-time">{timeAgo(m.createdAt)}</span>
+                        {m.senderId === user?.id && room?.type === 'dm' && room?.partnerLastRead && (
+                          <span className={`msg-read-status ${new Date(m.createdAt) <= new Date(room.partnerLastRead) ? 'read' : ''}`}>
+                            {new Date(m.createdAt) <= new Date(room.partnerLastRead) ? '✓✓' : '✓'}
+                          </span>
+                        )}
+                      </span>
                     </div>
                   </motion.div>
                 ))
