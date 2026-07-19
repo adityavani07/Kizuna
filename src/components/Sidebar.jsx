@@ -18,8 +18,10 @@ const navItems = [
 export default function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, unreadCount, logout } = useAppStore();
+  const { user, unreadCount, chatRooms, logout } = useAppStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const totalUnreadChats = chatRooms.reduce((acc, r) => acc + (r.unreadCount || 0), 0);
 
   const handleLogout = async () => {
     setDrawerOpen(false);
@@ -57,6 +59,9 @@ export default function Sidebar() {
               {item.path === '/notifications' && unreadCount > 0 && (
                 <span className="nav-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
               )}
+              {item.path === '/chat' && totalUnreadChats > 0 && (
+                <span className="nav-badge">{totalUnreadChats > 9 ? '9+' : totalUnreadChats}</span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -85,10 +90,10 @@ export default function Sidebar() {
           <span className="mobile-page-title">{currentPage?.label || 'KIZUNA'}</span>
         </div>
         <div className="mobile-topbar-right">
-          {unreadCount > 0 && (
-            <NavLink to="/notifications" className="mobile-notif-btn">
+          {(unreadCount > 0 || totalUnreadChats > 0) && (
+            <NavLink to={unreadCount > 0 ? "/notifications" : "/chat"} className="mobile-notif-btn">
               <Bell size={18} />
-              <span className="mobile-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+              <span className="mobile-notif-badge">{(unreadCount + totalUnreadChats) > 9 ? '9+' : (unreadCount + totalUnreadChats)}</span>
             </NavLink>
           )}
           <button className="mobile-menu-btn" onClick={() => setDrawerOpen(true)} aria-label="Open menu">
@@ -152,6 +157,9 @@ export default function Sidebar() {
               <span className="drawer-nav-label">{item.label}</span>
               {item.path === '/notifications' && unreadCount > 0 && (
                 <span className="drawer-nav-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+              )}
+              {item.path === '/chat' && totalUnreadChats > 0 && (
+                <span className="drawer-nav-badge">{totalUnreadChats > 9 ? '9+' : totalUnreadChats}</span>
               )}
             </NavLink>
           ))}

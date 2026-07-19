@@ -92,6 +92,7 @@ class SocketClient {
   // ─── LISTENERS ────────────────────────────────────────────
 
   onNewMessage(cb) { return this.on('new-message', cb); }
+  onMessagesRead(cb) { return this.on('messages-read', cb); }
   onNewPost(cb) { return this.on('new-post', cb); }
   onNewEvent(cb) { return this.on('new-event', cb); }
   onNotification(cb) { return this.on('notification', cb); }

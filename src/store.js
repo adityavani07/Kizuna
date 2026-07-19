@@ -222,7 +222,10 @@ export const useAppStore = create((set, get) => ({
     }
   },
 
-  setActiveRoom: (roomId) => set({ activeRoom: roomId }),
+  setActiveRoom: (roomId) => set(s => ({ 
+    activeRoom: roomId,
+    chatRooms: s.chatRooms.map(r => r.id === roomId ? { ...r, unreadCount: 0 } : r)
+  })),
 
   fetchMessages: async (roomId) => {
     set({ messagesLoading: true });
