@@ -136,6 +136,127 @@ router.post('/report', authenticate, validate(reportSchema), async (req, res, ne
   } catch (err) { next(err); }
 });
 
+// ─── FRIENDSHIP ROUTES ────────────────────────────────────────
+
+// Get friendship status
+router.get('/:id/friendship-status', authenticate, async (req, res, next) => {
+  try {
+    if (req.params.id === req.userId) return res.json({ status: 'none' });
+
+    const friendship = await prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { userId: req.userId, friendId: req.params.id },
+          { userId: req.params.id, friendId: req.userId },
+        ],
+      },
+    });
+
+    if (!friendship) return res.json({ status: 'none' });
+    if (friendship.status === 'accepted') return res.json({ status: 'accepted' });
+    
+    // If pending, who sent it?
+    if (friendship.actionUserId === req.userId) {
+      return res.json({ status: 'pending_sent' });
+    } else {
+      return res.json({ status: 'pending_received' });
+    }
+  } catch (err) { next(err); }
+});
+
+// Send or Accept friend request
+router.post('/:id/friend', authenticate, async (req, res, next) => {
+  try {
+    const targetId = req.params.id;
+    if (targetId === req.userId) return res.status(400).json({ error: 'Cannot add yourself' });
+
+    const existing = await prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { userId: req.userId, friendId: targetId },
+          { userId: targetId, friendId: req.userId },
+        ],
+      },
+    });
+
+    if (existing) {
+      if (existing.status === 'accepted') return res.json({ status: 'accepted' });
+      
+      if (existing.actionUserId === req.userId) {
+        return res.status(400).json({ error: 'Request already sent' });
+      } else {
+        // Accept the request
+        await prisma.friendship.update({
+          where: { id: existing.id },
+          data: { status: 'accepted', actionUserId: req.userId },
+        });
+
+        // Send accepted notification
+        const currentUser = await prisma.user.findUnique({ where: { id: req.userId } });
+        await prisma.notification.create({
+          data: {
+            userId: targetId,
+            type: 'social',
+            title: 'Friend Request Accepted',
+            body: `${currentUser.displayName} accepted your friend request!`,
+            data: JSON.stringify({ userId: req.userId }),
+          },
+        });
+        const io = req.app.get('io');
+        if (io) io.to(`user:${targetId}`).emit('notification');
+
+        return res.json({ status: 'accepted' });
+      }
+    }
+
+    // Create new pending request
+    await prisma.friendship.create({
+      data: {
+        userId: req.userId,
+        friendId: targetId,
+        status: 'pending',
+        actionUserId: req.userId,
+      },
+    });
+
+    // Notify the target user
+    const currentUser = await prisma.user.findUnique({ where: { id: req.userId } });
+    await prisma.notification.create({
+      data: {
+        userId: targetId,
+        type: 'friend_request',
+        title: 'New Friend Request',
+        body: `${currentUser.displayName} wants to be your friend.`,
+        data: JSON.stringify({ userId: req.userId }),
+      },
+    });
+    const io = req.app.get('io');
+    if (io) io.to(`user:${targetId}`).emit('notification');
+
+    res.status(201).json({ status: 'pending_sent' });
+  } catch (err) { next(err); }
+});
+
+// Remove friend / Cancel request / Decline request
+router.delete('/:id/friend', authenticate, async (req, res, next) => {
+  try {
+    const targetId = req.params.id;
+    const existing = await prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { userId: req.userId, friendId: targetId },
+          { userId: targetId, friendId: req.userId },
+        ],
+      },
+    });
+
+    if (existing) {
+      await prisma.friendship.delete({ where: { id: existing.id } });
+    }
+    res.json({ status: 'none' });
+  } catch (err) { next(err); }
+});
+
 // Get user profile — MUST be after /me and /report
 router.get('/:id', async (req, res, next) => {
   try {

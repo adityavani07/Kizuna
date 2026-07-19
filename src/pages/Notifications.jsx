@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Bell, Check, CheckCheck, Calendar, Users, MessageCircle, Shield, Trash2 } from 'lucide-react';
 import { useAppStore } from '../store';
+import api from '../api';
 import './Notifications.css';
 
-const typeIcons = { event: <Calendar size={18} />, social: <MessageCircle size={18} />, community: <Users size={18} />, safety: <Shield size={18} />, system: <Bell size={18} /> };
-const typeColors = { event: '#f59e0b', social: '#ec4899', community: '#7c3aed', safety: '#10b981', system: '#06b6d4' };
+const typeIcons = { event: <Calendar size={18} />, social: <MessageCircle size={18} />, community: <Users size={18} />, safety: <Shield size={18} />, system: <Bell size={18} />, friend_request: <Users size={18} /> };
+const typeColors = { event: '#f59e0b', social: '#ec4899', community: '#7c3aed', safety: '#10b981', system: '#06b6d4', friend_request: '#7c3aed' };
 
 function timeAgo(date) {
   const diff = Date.now() - new Date(date).getTime();
@@ -58,6 +59,20 @@ export default function Notifications() {
               <div className="notif-content">
                 <h4 className="notif-title">{n.title}</h4>
                 <p className="notif-body">{n.body}</p>
+                {n.type === 'friend_request' && n.data && (
+                  <div className="notif-actions" style={{ marginTop: '8px', display: 'flex', gap: '8px' }}>
+                    <button className="btn btn-primary btn-sm" onClick={(e) => {
+                      e.stopPropagation();
+                      api.sendFriendRequest(JSON.parse(n.data).userId)
+                        .then(() => fetchNotifications()); // Refresh to clear or update
+                    }}>Accept</button>
+                    <button className="btn btn-secondary btn-sm" onClick={(e) => {
+                      e.stopPropagation();
+                      api.removeFriend(JSON.parse(n.data).userId)
+                        .then(() => fetchNotifications());
+                    }}>Decline</button>
+                  </div>
+                )}
                 <span className="notif-time">{timeAgo(n.createdAt)}</span>
               </div>
               {!n.read && <div className="notif-unread-dot" />}

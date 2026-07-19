@@ -127,11 +127,17 @@ class ApiClient {
   async createEvent(data) { return this.request('/events', { method: 'POST', body: data }); }
   async toggleRsvp(id, status) { return this.request(`/events/${id}/rsvp`, { method: 'POST', body: { status } }); }
 
+  // ─── FRIENDSHIPS ──────────────────────────────────────────
+  async getFriendshipStatus(id) { return this.request(`/users/${id}/friendship-status`); }
+  async sendFriendRequest(id) { return this.request(`/users/${id}/friend`, { method: 'POST' }); }
+  async removeFriend(id) { return this.request(`/users/${id}/friend`, { method: 'DELETE' }); }
+
   // ─── COMMUNITIES ──────────────────────────────────────────
   async getCommunities(params) { return this.request(`/communities?${new URLSearchParams(params)}`); }
   async getCommunity(id) { return this.request(`/communities/${id}`); }
   async createCommunity(data) { return this.request('/communities', { method: 'POST', body: data }); }
   async toggleJoin(id) { return this.request(`/communities/${id}/join`, { method: 'POST' }); }
+  async getCommunity(id) { return this.request(`/communities/${id}`); }
 
   // ─── CHAT ─────────────────────────────────────────────────
   async getChatRooms() { return this.request('/chat/rooms'); }

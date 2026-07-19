@@ -135,6 +135,21 @@ router.post('/dm', authenticate, async (req, res, next) => {
     const existingDm = existingRooms.find(r => r.members.length === 2);
     if (existingDm) return res.json({ roomId: existingDm.id, existing: true });
 
+    // Check if friendship exists and is accepted
+    const friendship = await prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { userId: req.userId, friendId: targetUserId },
+          { userId: targetUserId, friendId: req.userId },
+        ],
+        status: 'accepted',
+      },
+    });
+
+    if (!friendship) {
+      return res.status(403).json({ error: 'You must be friends to send a message.' });
+    }
+
     // Create new DM room
     const room = await prisma.chatRoom.create({
       data: {

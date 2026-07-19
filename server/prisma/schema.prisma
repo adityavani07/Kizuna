@@ -61,9 +61,28 @@ model User {
   postLikes       PostLike[]
   postComments    PostComment[]
   commentLikes    CommentLike[]
+  userFriendships Friendship[]      @relation("UserFriendships")
+  friendFriendships Friendship[]    @relation("FriendFriendships")
 
   @@index([city])
   @@index([state])
+}
+
+// ─── FRIENDSHIPS ────────────────────────────────────────────
+
+model Friendship {
+  id           String   @id @default(uuid())
+  userId       String
+  friendId     String
+  status       String   @default("pending") // pending, accepted
+  actionUserId String   // User who initiated/last acted on the friendship
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation("UserFriendships", fields: [userId], references: [id], onDelete: Cascade)
+  friend       User     @relation("FriendFriendships", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, friendId])
 }
 
 // ─── POSTS ──────────────────────────────────────────────────

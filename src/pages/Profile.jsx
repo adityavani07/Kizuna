@@ -25,6 +25,7 @@ export default function Profile() {
   const navigate = useNavigate();
   const { user: authUser, updateProfile, uploadAvatar, uploadBanner, createDm } = useAppStore();
   const [profileUser, setProfileUser] = useState(null);
+  const [friendshipStatus, setFriendshipStatus] = useState('none');
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editData, setEditData] = useState({});
@@ -40,9 +41,18 @@ export default function Profile() {
   useEffect(() => {
     if (!isOwnProfile && id) {
       setLoading(true);
-      api.getUser(id).then(u => { setProfileUser(u); setLoading(false); }).catch(() => setLoading(false));
+      Promise.all([
+        api.getUser(id),
+        api.getFriendshipStatus(id)
+      ])
+        .then(([u, fRes]) => {
+          setProfileUser(u);
+          setFriendshipStatus(fRes.status);
+          setLoading(false);
+        })
+        .catch(() => setLoading(false));
     }
-  }, [id]);
+  }, [id, isOwnProfile]);
 
   const startEdit = () => {
     setEditData({
@@ -110,12 +120,27 @@ export default function Profile() {
   };
 
   const handleDm = async () => {
-    if (!displayUser) return;
+    if (!displayUser || friendshipStatus !== 'accepted') return;
     try {
       const result = await createDm(displayUser.id);
       useAppStore.setState({ activeRoom: result.roomId });
       navigate('/chat');
     } catch (err) { alert(err.message); }
+  };
+
+  const handleFriendAction = async (action) => {
+    if (!displayUser) return;
+    try {
+      if (action === 'add' || action === 'accept') {
+        const res = await api.sendFriendRequest(displayUser.id);
+        setFriendshipStatus(res.status);
+      } else if (action === 'remove' || action === 'cancel') {
+        const res = await api.removeFriend(displayUser.id);
+        setFriendshipStatus(res.status);
+      }
+    } catch (err) {
+      alert(err.message);
+    }
   };
 
   if (loading) {
@@ -179,7 +204,23 @@ export default function Profile() {
           {isOwnProfile ? (
             <button className="btn btn-secondary btn-sm" onClick={startEdit} id="edit-profile-btn"><Edit3 size={14} /> Edit</button>
           ) : (
-            <button className="btn btn-primary btn-sm" onClick={handleDm} id="dm-user-btn"><MessageCircle size={14} /> Message</button>
+            <div className="profile-actions" style={{ display: 'flex', gap: '8px' }}>
+              {friendshipStatus === 'none' && (
+                <button className="btn btn-primary btn-sm" onClick={() => handleFriendAction('add')}><Users size={14} /> Add Friend</button>
+              )}
+              {friendshipStatus === 'pending_sent' && (
+                <button className="btn btn-secondary btn-sm" onClick={() => handleFriendAction('cancel')}><Clock size={14} /> Request Sent</button>
+              )}
+              {friendshipStatus === 'pending_received' && (
+                <button className="btn btn-primary btn-sm" onClick={() => handleFriendAction('accept')}>Accept Request</button>
+              )}
+              {friendshipStatus === 'accepted' && (
+                <>
+                  <button className="btn btn-primary btn-sm" onClick={handleDm} id="dm-user-btn"><MessageCircle size={14} /> Message</button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => handleFriendAction('remove')} aria-label="Remove Friend"><X size={14} /></button>
+                </>
+              )}
+            </div>
           )}
         </div>
 
