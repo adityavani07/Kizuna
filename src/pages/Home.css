@@ -143,7 +143,12 @@
   .sidebar-column { display: none; }
 }
 @media (max-width: 768px) {
-  .home-title { font-size: 1.2rem; }
+  .home-title { font-size: 1.1rem; letter-spacing: 1px; }
+  .home-header { padding: 12px 0; gap: 10px; }
+  .home-page { padding-bottom: 20px; }
+  .post-card { padding: 14px; }
+  .post-actions { gap: 4px; }
+  .post-action-btn { font-size: 0.75rem; padding: 6px 10px; }
 }
 
 /* Comment Section */

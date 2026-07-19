@@ -89,6 +89,10 @@
   .profile-grid { grid-template-columns: 1fr; }
   .bio-section { grid-column: span 1; }
   .profile-avatar-section { flex-direction: column; align-items: flex-start; }
+  .profile-banner { height: 140px; }
+  .profile-info-card { margin-top: 0; }
+  .profile-tabs { gap: 4px; }
+  .tab-btn { padding: 8px 12px; font-size: 0.8rem; }
 }
 
 /* ── Banner & Avatar Upload ── */

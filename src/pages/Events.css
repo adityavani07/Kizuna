@@ -22,5 +22,10 @@
 .event-rsvp { width: 100%; }
 
 @media (max-width: 768px) {
-  .events-grid { grid-template-columns: 1fr; }
+  .events-page { padding-bottom: 20px; }
+  .events-header { padding: 12px 0; }
+  .events-grid { grid-template-columns: 1fr; gap: 14px; }
+  .page-title { font-size: 1.4rem; }
+  .event-card-header { padding: 16px; }
+  .event-card-body { padding: 0 16px 16px; }
 }

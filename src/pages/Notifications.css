@@ -9,3 +9,11 @@
 .notif-body { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; }
 .notif-time { font-size: 0.7rem; color: var(--text-muted); margin-top: 6px; }
 .notif-unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-purple); flex-shrink: 0; margin-top: 6px; }
+
+@media (max-width: 768px) {
+  .notif-page { padding-bottom: 20px; }
+  .notif-item { padding: 12px 14px; gap: 10px; }
+  .notif-icon { width: 36px; height: 36px; }
+  .notif-title { font-size: 0.85rem; }
+  .notif-actions { flex-wrap: wrap; }
+}

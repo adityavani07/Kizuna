@@ -243,9 +243,10 @@ img { max-width: 100%; display: block; }
   }
   .main-content {
     margin-left: 0;
-    padding-bottom: 64px;
+    padding-top: 52px; /* mobile top bar height */
+    padding-bottom: 0;
     width: 100%;
-    min-height: calc(100vh - 56px);
+    min-height: 100vh;
   }
   .page-container {
     padding: 12px;

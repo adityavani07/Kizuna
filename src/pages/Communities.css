@@ -15,4 +15,9 @@
 .community-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .community-members { display: flex; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--text-muted); }
 .community-join { width: 100%; }
-@media (max-width: 768px) { .communities-grid { grid-template-columns: 1fr; } }
+@media (max-width: 768px) {
+  .communities-page { padding-bottom: 20px; }
+  .communities-grid { grid-template-columns: 1fr; gap: 14px; }
+  .community-banner { padding: 16px; min-height: 60px; }
+  .community-body { padding: 0 16px 16px; }
+}
